@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+private-data/
+.env
+.env.*
+!.env.example
+*.pdf
+*.xlsx
+*backup*.json
+/Wortwerk_*.html
+/wortwerk-legacy-*.json
+/Wortwerk_Project_Handover.md
+.DS_Store

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "book": {
+    "bookId": "demo-notes",
+    "title": "英语笔记 · 原创无例句示例",
+    "sourceLanguage": "zh",
+    "targetLanguage": "en",
+    "contentVersion": "1.0.0",
+    "coverage": { "status": "complete" }
+  },
+  "entries": [
+    {
+      "entryId": "demo-notes:e001",
+      "orderKey": "a",
+      "expression": "a notebook",
+      "gloss": "一本笔记本",
+      "examples": []
+    },
+    {
+      "entryId": "demo-notes:e002",
+      "orderKey": "b",
+      "expression": "a pencil",
+      "gloss": "一支铅笔",
+      "examples": []
+    }
+  ]
+}

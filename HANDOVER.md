@@ -1,0 +1,11 @@
+# Phase 1 implementation handoff
+
+Implemented: React/TypeScript static app; multi-book private IndexedDB; Zod content/state validation; JSON adapter boundary; legacy bank/v3/102 adapters; stable ID mapping; exact original legacy fields; independent book/global views; endpoint membership check-in and reversible batch revocation; persisted original/random queues and drafts; free-practice filters; offline scoring/diff and manual acceptance audit; yesterday-only/cumulative/spaced/mistake practice; explicit review-node items and actual completion dates; dual historical heatmaps; mistake filters/type counts; import previews; versioned bank updates with archived removed questions; full export/validated replacement restore; CI and Pages workflow; original demo materials only.
+
+Original handover, duplicate prototype HTML files and legacy bank are ignored read-only local inputs. No PDF was supplied; no full-book extraction, OCR, AI grading, sync, account system or remote private-bank updates exist. Public demo materials are original. The private verifier checks the supplied prototype digest and exact 205-entry/261-example bank correspondence.
+
+Deliberate policy: a single actual submission can catch up all due nodes for that question; node completions link to the same attempt. Future nodes stay pending. Old node completion is inferred only from old daily summaries, labelled legacy, and never backfills heatmaps. Aggregate history remains labelled and preserved verbatim. Import identical legacy snapshot once; reject a different snapshot for the same legacy book to avoid ambiguous double counting.
+
+Deployment needs a user-configured GitHub remote and Pages source set to Actions. Nothing has been published by this implementation. Relative assets and hash navigation support project subpaths. App assets need to load before local-only learning can work; no service-worker installation/offline cache is implemented.
+
+Next engineering steps: extend the existing feature components with focused UI hooks as behavior grows; add canonical external JSON Schema generation if needed (Zod is currently the executable source of truth); implement one local document adapter with provenance/page coverage and resumable checkpoints; extend verification with legitimately supplied source documents. Do not bundle the commercial bank or expand its coverage claims.

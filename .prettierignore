@@ -1,0 +1,8 @@
+node_modules
+dist
+private-data
+Wortwerk_*.html
+Wortwerk_Project_Handover.md
+wortwerk-legacy-*.json
+package-lock.json
+test-results

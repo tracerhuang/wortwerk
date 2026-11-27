@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "book": {
+    "bookId": "demo-everyday",
+    "title": "日常小句 · 原创示例",
+    "sourceLanguage": "zh",
+    "targetLanguage": "de",
+    "contentVersion": "1.0.0",
+    "coverage": { "status": "complete", "note": "仅本示例的三条原创内容" }
+  },
+  "chapters": [
+    { "chapterId": "demo-everyday:hello", "title": "初次见面", "orderKey": "1" }
+  ],
+  "entries": [
+    {
+      "entryId": "demo-everyday:e001",
+      "chapterId": "demo-everyday:hello",
+      "orderKey": "001",
+      "expression": "Guten Morgen",
+      "gloss": "早上好",
+      "examples": [
+        {
+          "exampleId": "demo-everyday:s1",
+          "prompt": "早上好，米娅！",
+          "referenceAnswers": ["Guten Morgen, Mia!"],
+          "origin": "authored"
+        }
+      ]
+    },
+    {
+      "entryId": "demo-everyday:e002",
+      "chapterId": "demo-everyday:hello",
+      "orderKey": "002",
+      "expression": "der Tee",
+      "gloss": "茶",
+      "examples": [
+        {
+          "exampleId": "demo-everyday:s2",
+          "prompt": "茶是温的。",
+          "referenceAnswers": ["Der Tee ist warm."],
+          "origin": "authored"
+        }
+      ]
+    },
+    {
+      "entryId": "demo-everyday:e003",
+      "chapterId": "demo-everyday:hello",
+      "orderKey": "003",
+      "expression": "bis morgen",
+      "gloss": "明天见",
+      "examples": [
+        {
+          "exampleId": "demo-everyday:s3",
+          "prompt": "明天见，诺亚！",
+          "referenceAnswers": ["Bis morgen, Noah!"],
+          "origin": "authored"
+        }
+      ]
+    }
+  ]
+}

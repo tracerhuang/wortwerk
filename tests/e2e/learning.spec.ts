@@ -248,3 +248,53 @@ test("imports chapter exercises and grades choices and accepted fill-in variants
   await page.getByRole("button", { name: "提交答案", exact: true }).click();
   await expect(page.locator(".score")).toHaveText("100 / 100");
 });
+
+test("filters library by exact printed page, including examples on another page", async ({
+  page,
+}) => {
+  const bank = {
+    ...exerciseDemo,
+    entries: [
+      {
+        ...exerciseDemo.entries[0],
+        sourceRef: { printedPage: 33, pdfPage: 39 },
+        examples: [
+          {
+            exampleId: "demo-everyday:cross-page",
+            prompt: "水很凉。",
+            referenceAnswers: ["Das Wasser ist kühl."],
+            sourceRef: { printedPage: 33, lastPrintedPage: 34, pdfPage: 39 },
+          },
+        ],
+      },
+      {
+        ...exerciseDemo.entries[0],
+        entryId: "demo-everyday:later",
+        expression: "die Wolke",
+        gloss: "云",
+        sourceRef: { printedPage: 134, pdfPage: 140 },
+      },
+    ],
+  };
+  await page.goto("./");
+  await page.getByRole("link", { name: "学习资料" }).click();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "page-demo.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(bank)),
+  });
+  await page.getByRole("button", { name: "确认导入" }).click();
+  const printedPage = page.getByLabel("原书印刷页码");
+  await printedPage.fill("３４");
+  await expect(page.locator("details.entry")).toHaveCount(1);
+  await expect(page.locator("details.entry summary")).toContainText("水");
+  await page.getByRole("searchbox", { name: "搜索资料" }).fill("云");
+  await expect(page.getByText("未找到匹配的词条。")).toBeVisible();
+  await printedPage.fill("134");
+  await expect(page.locator("details.entry summary")).toContainText("云");
+  await page.getByRole("searchbox", { name: "搜索资料" }).clear();
+  await printedPage.fill("39");
+  await expect(page.getByText("未找到匹配的词条。")).toBeVisible();
+  await printedPage.clear();
+  await expect(page.locator("details.entry")).toHaveCount(2);
+});

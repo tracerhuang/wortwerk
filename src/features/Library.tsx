@@ -1,8 +1,27 @@
 import { useState, type ReactNode } from "react";
-import type { Bank, State } from "../core/model";
+import type { Bank, Entry, State } from "../core/model";
 import { allQuestions } from "../core/model";
 import { download } from "../components/download";
 import type { Launch } from "./types";
+const normalizePage = (value?: string | number) =>
+  String(value ?? "")
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase();
+
+function matchesPrintedPage(source: Entry["sourceRef"], page: string) {
+  const first = normalizePage(source?.printedPage);
+  if (first === page) return true;
+  const last = source?.lastPrintedPage;
+  return (
+    typeof last === "number" &&
+    /^\d+$/.test(first) &&
+    /^\d+$/.test(page) &&
+    Number(first) <= Number(page) &&
+    Number(page) <= last
+  );
+}
+
 export function Library({
   bank,
   s,
@@ -21,8 +40,29 @@ export function Library({
   setBookId: (id: string) => void;
 }) {
   const [search, setSearch] = useState(""),
+    [printedPage, setPrintedPage] = useState(""),
     [limit, setLimit] = useState(30),
     [hide, setHide] = useState(true);
+  const page = normalizePage(printedPage);
+  const keyword = search.trim().toLowerCase();
+  const matches = scoped
+    .flatMap((b) => b.entries)
+    .filter(
+      (entry) =>
+        (!page ||
+          matchesPrintedPage(entry.sourceRef, page) ||
+          entry.examples.some((example) =>
+            matchesPrintedPage(example.sourceRef, page),
+          )) &&
+        [
+          entry.expression,
+          entry.gloss,
+          normalizePage(entry.sourceRef?.printedPage),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(keyword),
+    );
   return (
     <>
       <div className="title-row">
@@ -54,6 +94,7 @@ export function Library({
               onClick={() => {
                 setBookId(b.book.bookId);
                 setSearch("");
+                setPrintedPage("");
                 setLimit(30);
               }}
             >
@@ -75,67 +116,79 @@ export function Library({
             {hide ? "显示答案" : "隐藏答案"}
           </button>
         </div>
-        <input
-          aria-label="搜索资料"
-          placeholder="搜索词条、释义、来源页码"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setLimit(30);
-          }}
-        />
-        {scoped
-          .flatMap((b) => b.entries)
-          .filter((e) =>
-            [e.expression, e.gloss, String(e.sourceRef?.printedPage || "")]
-              .join(" ")
-              .toLowerCase()
-              .includes(search.toLowerCase()),
-          )
-          .slice(0, limit)
-          .map((e) => (
-            <details className="entry" key={e.entryId}>
-              <summary>
-                <span className="muted">
-                  {e.sourceRef?.printedPage
-                    ? `p.${e.sourceRef.printedPage} · `
-                    : ""}
-                </span>
-                <b>{hide ? e.gloss : e.expression}</b> {!hide && e.gloss}{" "}
-                {known.has(e.entryId) && <span className="pill">已背</span>}
-              </summary>
-              <p className="muted">{e.entryId}</p>
-              {e.examples.map((x) => (
-                <div className="example" key={x.exampleId}>
-                  <p>{x.prompt}</p>
-                  {!hide && (
-                    <p className="reference">
-                      {x.referenceAnswers.join(" / ")}
-                    </p>
-                  )}
-                  <small>
-                    {x.origin === "ai_generated"
-                      ? "AI 生成"
-                      : x.origin === "authored"
-                        ? "原创示例"
-                        : "来源原文 · 待按题库校验状态核对"}
-                  </small>
-                </div>
-              ))}
-              <button
-                className="secondary"
-                onClick={() =>
-                  launch(
-                    "entry-group",
-                    allQuestions(s).filter((q) => q.entryId === e.entryId),
-                  )
-                }
-              >
-                练习词条和例句
-              </button>
-            </details>
-          ))}
-        {scoped.flatMap((b) => b.entries).length > limit && (
+        <div className="filters">
+          <label>
+            关键词
+            <input
+              type="search"
+              aria-label="搜索资料"
+              placeholder="搜索词条或释义"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setLimit(30);
+              }}
+            />
+          </label>
+          <label>
+            原书印刷页码
+            <input
+              type="search"
+              placeholder="如 34"
+              value={printedPage}
+              onChange={(e) => {
+                setPrintedPage(e.target.value);
+                setLimit(30);
+              }}
+            />
+          </label>
+        </div>
+        <p className="muted" role="status">
+          {matches.length ? `${matches.length} 个词条` : "未找到匹配的词条。"}
+        </p>
+        {matches.slice(0, limit).map((e) => (
+          <details className="entry" key={e.entryId}>
+            <summary>
+              <span className="muted">
+                {e.sourceRef?.printedPage
+                  ? `p.${e.sourceRef.printedPage} · `
+                  : ""}
+              </span>
+              <b>{hide ? e.gloss : e.expression}</b> {!hide && e.gloss}{" "}
+              {known.has(e.entryId) && <span className="pill">已背</span>}
+            </summary>
+            <p className="muted">{e.entryId}</p>
+            {e.examples.map((x) => (
+              <div className="example" key={x.exampleId}>
+                <p>{x.prompt}</p>
+                {!hide && (
+                  <p className="reference">{x.referenceAnswers.join(" / ")}</p>
+                )}
+                <small>
+                  {x.sourceRef?.printedPage != null &&
+                    `p.${x.sourceRef.printedPage} · `}
+                  {x.origin === "ai_generated"
+                    ? "AI 生成"
+                    : x.origin === "authored"
+                      ? "原创示例"
+                      : "来源原文 · 待按题库校验状态核对"}
+                </small>
+              </div>
+            ))}
+            <button
+              className="secondary"
+              onClick={() =>
+                launch(
+                  "entry-group",
+                  allQuestions(s).filter((q) => q.entryId === e.entryId),
+                )
+              }
+            >
+              练习词条和例句
+            </button>
+          </details>
+        ))}
+        {matches.length > limit && (
           <button className="secondary" onClick={() => setLimit(limit + 30)}>
             显示更多词条
           </button>

@@ -50,7 +50,7 @@ export function Heatmap({
       <p className="muted">
         {review
           ? "按实际提交日去重计例句；错误提交也计入。"
-          : "按实际打卡日统计词条；没有记录的日期保持空白。"}
+          : "按学习记录的日期统计新增词条。"}
       </p>
     </section>
   );

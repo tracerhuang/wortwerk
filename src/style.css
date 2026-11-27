@@ -270,15 +270,6 @@ select {
 .card > select {
   margin: 8px 0;
 }
-.range-preview {
-  background: #f2f5ec;
-  border-radius: 12px;
-  padding: 20px;
-  margin-top: 16px;
-}
-.range-preview p:last-of-type {
-  margin-bottom: 18px;
-}
 .heatmaps {
   display: grid;
   grid-template-columns: 1fr 1fr;

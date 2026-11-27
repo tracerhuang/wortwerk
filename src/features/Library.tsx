@@ -126,7 +126,7 @@ export function Library({
                 className="secondary"
                 onClick={() =>
                   launch(
-                    "free",
+                    "entry-group",
                     allQuestions(s).filter((q) => q.entryId === e.entryId),
                   )
                 }

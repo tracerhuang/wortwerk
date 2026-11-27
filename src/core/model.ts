@@ -171,6 +171,7 @@ export const sessionSchema = z.object({
   bookIds: z.array(identifier),
   ids: z.array(identifier),
   questions: z.array(questionSchema),
+  remaining: z.array(questionSchema).optional(),
   index: z.number().int().nonnegative(),
   draft: z.string(),
   random: z.boolean(),

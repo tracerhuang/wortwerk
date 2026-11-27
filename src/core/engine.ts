@@ -49,11 +49,28 @@ export function checkIn(
   if (!bank) throw Error("书籍不存在");
   const entries = endpointPreview(s, bank, endId);
   if (!entries.length) throw Error("该范围没有尚未学习的词条");
+  return recordStudyBatch(
+    s,
+    bank,
+    entries.map((e) => e.entryId),
+    date,
+    now,
+  );
+}
+
+function recordStudyBatch(
+  s: State,
+  bank: Bank,
+  entryIds: string[],
+  date: string,
+  now: Date,
+) {
+  const bookId = bank.book.bookId;
   const batch = {
     batchId: uid("batch"),
     bookId,
     learnedDate: date,
-    entryIds: entries.map((e) => e.entryId),
+    entryIds,
     createdAt: now.toISOString(),
     revoked: false,
     revisions: [],
@@ -137,6 +154,17 @@ export function selectQuestions(
   const qs = s.banks
     .filter((b) => !bookId || b.book.bookId === bookId)
     .flatMap((b) => questions(b, type));
+  if (mode === "new") {
+    const known = learned(s, bookId);
+    const selected = qs.filter((q) => !known.has(q.entryId));
+    if (type !== "sentence") return selected;
+    const withExamples = new Set(qs.map((q) => q.entryId));
+    const wordsOnly = s.banks
+      .filter((b) => !bookId || b.book.bookId === bookId)
+      .flatMap((b) => questions(b, "entry"))
+      .filter((q) => !known.has(q.entryId) && !withExamples.has(q.entryId));
+    return [...selected, ...wordsOnly];
+  }
   if (mode === "due") return dueQuestions(s, date, bookId);
   if (mode === "mistakes")
     return allQuestions(s)
@@ -159,18 +187,21 @@ export function startSession(
   name: string,
   mode = "free",
   random = true,
+  groupSize = Infinity,
 ) {
   const unique = [...new Map(qs.map((q) => [q.questionId, q])).values()];
   if (!unique.length)
-    throw Error("这个范围暂无题目。请先导入题库或打卡，也可选择词条题型。");
+    throw Error("这个范围暂无题目。请先导入题库或选择另一种题型。");
   const ordered = random ? shuffle(unique) : unique;
+  const group = ordered.slice(0, groupSize);
   s.session = {
     sessionId: uid("session"),
     name,
     mode,
     bookIds: [...new Set(qs.map((q) => q.bookId))],
-    ids: ordered.map((q) => q.questionId),
-    questions: structuredClone(ordered),
+    ids: group.map((q) => q.questionId),
+    questions: structuredClone(group),
+    remaining: structuredClone(ordered.slice(groupSize)),
     index: 0,
     draft: "",
     random,
@@ -178,11 +209,55 @@ export function startSession(
     results: {},
   };
 }
+export const PRACTICE_GROUP_SIZE = 10;
+
+export function nextGroupQuestions(s: State) {
+  const session = s.session;
+  if (!session?.finished) return [];
+  if (session.remaining?.length) return session.remaining;
+  if (session.mode !== "entry-group") return [];
+  const first = session.questions[0];
+  const bank = s.banks.find((b) => b.book.bookId === first.bookId);
+  const position =
+    bank?.entries.findIndex((e) => e.entryId === first.entryId) ?? -1;
+  const next = position >= 0 ? bank?.entries[position + 1] : undefined;
+  return bank && next
+    ? questions(bank, "mixed").filter((q) => q.entryId === next.entryId)
+    : [];
+}
+
+export function continuePractice(s: State) {
+  const session = s.session;
+  const next = nextGroupQuestions(s);
+  if (!session || !next.length) return;
+  const byEntry = session.mode === "entry-group";
+  startSession(
+    s,
+    next,
+    session.name,
+    session.mode,
+    byEntry && session.random,
+    byEntry ? Infinity : PRACTICE_GROUP_SIZE,
+  );
+  // The original selection was shuffled once before it was split into groups.
+  s.session!.random = session.random;
+}
+
+export function submitPractice(
+  s: State,
+  q: Question,
+  answer: string,
+  now = new Date(),
+) {
+  return submit(s, q, answer, now, true);
+}
+
 export function submit(
   s: State,
   q: Question,
   answer: string,
   now = new Date(),
+  recordNewEntry = false,
 ) {
   if (!tokens(answer, q.type === "entry").length)
     throw Error("请先填写有效答案");
@@ -190,6 +265,12 @@ export function submit(
   const result = grade(q, answer),
     date = todayFor(s, now),
     refs: string[] = [];
+  if (recordNewEntry && !learned(s, q.bookId).has(q.entryId)) {
+    const bank = s.banks.find((b) => b.book.bookId === q.bookId);
+    if (bank?.entries.some((e) => e.entryId === q.entryId)) {
+      recordStudyBatch(s, bank, [q.entryId], date, now);
+    }
+  }
   const countedReview =
     q.type === "sentence" && learned(s, q.bookId).has(q.entryId);
   const a = {

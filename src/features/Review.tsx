@@ -89,7 +89,7 @@ export function Review({
           </tbody>
         </table>
         {!s.batches.length && (
-          <p className="empty">打卡后，复习计划会出现在这里。</p>
+          <p className="empty">提交第一道新词练习后，复习计划会出现在这里。</p>
         )}
       </section>
     </>

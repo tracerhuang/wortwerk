@@ -14,14 +14,13 @@ import {
 } from "./core/model";
 import {
   bankDiff,
-  checkIn,
   dayStats,
-  endpointPreview,
   learned,
   mergeBank,
   recordFor,
   selectQuestions,
   startSession,
+  PRACTICE_GROUP_SIZE,
   streak,
   todayFor,
 } from "./core/engine";
@@ -43,12 +42,14 @@ const pages = [
   ["settings", "设置与数据"],
 ];
 const modeNames: Record<string, string> = {
-  today: "今日新增",
+  new: "学习新词",
+  today: "复习今日新增",
   basic: "一般难度 · 仅昨天新增",
   advanced: "高级难度 · 累计已背",
   due: "记忆曲线复习",
   mistakes: "错题巩固",
   free: "自由练习",
+  "entry-group": "词条练习",
 };
 
 export function App() {
@@ -59,9 +60,7 @@ export function App() {
     [error, setError] = useState(""),
     [saved, setSaved] = useState("正在打开本地书库…"),
     [busy, setBusy] = useState(false);
-  const [search, setSearch] = useState(""),
-    [endId, setEndId] = useState(""),
-    [type, setType] = useState<"sentence" | "entry" | "mixed">("sentence"),
+  const [type, setType] = useState<"sentence" | "entry" | "mixed">("sentence"),
     [random, setRandom] = useState(true),
     [heatDate, setHeatDate] = useState(""),
     [heatEnd, setHeatEnd] = useState("");
@@ -112,7 +111,6 @@ export function App() {
   const go = (p: string) => {
     location.hash = p;
     setPage(p);
-    setSearch("");
   };
   function mutate(fn: (next: State) => void, after?: () => void) {
     setBusy(true);
@@ -142,12 +140,11 @@ export function App() {
           modeNames[mode] || mode,
           mode,
           random,
+          mode === "entry-group" ? Infinity : PRACTICE_GROUP_SIZE,
         ),
       () => go("practice"),
     );
   }
-  const chosen = bank?.entries.find((e) => e.entryId === endId),
-    preview = bank && chosen ? endpointPreview(s, bank, endId) : [];
   async function importFile(file: File) {
     try {
       if (file.size > 30 * 1024 * 1024)
@@ -169,7 +166,7 @@ export function App() {
           old = next.banks.find((b) => b.book.bookId === incoming.book.bookId),
           diff = bankDiff(old, incoming);
         mergeBank(next, incoming);
-        message = `${incoming.book.title}：新增 ${diff.added}，修订 ${diff.changed}，移除 ${diff.removed} 个词条。历史批次、任务快照、答题事件保留；新增早期漏项需显式打卡。版本 ${old?.book.contentVersion || "无"} → ${incoming.book.contentVersion}`;
+        message = `${incoming.book.title}：新增 ${diff.added}，修订 ${diff.changed}，移除 ${diff.removed} 个词条。历史批次、任务快照、答题事件保留；新词条首次提交后计入学习记录。版本 ${old?.book.contentVersion || "无"} → ${incoming.book.contentVersion}`;
       }
       setPending({ state: next, message, revision: previewRevision });
     } catch (e) {
@@ -223,8 +220,6 @@ export function App() {
             value={bookId}
             onChange={(e) => {
               setBookId(e.target.value);
-              setEndId("");
-              setSearch("");
             }}
           >
             <option value="">全部书籍</option>
@@ -326,7 +321,7 @@ export function App() {
                   known.size,
                   `共 ${scoped.reduce((n, b) => n + b.entries.length, 0)} 个已收录词条`,
                 ],
-                ["今日新增", stats.newEntries, "按实际打卡日期"],
+                ["今日新增", stats.newEntries, "首次提交有效答案的词条"],
                 [
                   "今日复习",
                   stats.review,
@@ -364,111 +359,31 @@ export function App() {
                   载入原创示例
                 </button>
               </section>
-            ) : (
-              <section className="card">
-                <div className="spread">
-                  <h2>每日背诵打卡</h2>
-                  <span className="pill">
-                    {stats.newEntries ? "今日已打卡" : "从一个小目标开始"}
-                  </span>
-                </div>
-                {!bank ? (
-                  <p>请在右上角选择一本书，为它记录独立的学习进度。</p>
-                ) : (
-                  <>
-                    <p className="muted">
-                      上次背到：
-                      {(() => {
-                        const id = [...s.batches]
-                            .reverse()
-                            .find((b) => b.bookId === bookId && !b.revoked)
-                            ?.entryIds.at(-1),
-                          e = bank.entries.find((e) => e.entryId === id);
-                        return e
-                          ? `${e.expression} · ${e.gloss} · p.${e.sourceRef?.printedPage || "—"}`
-                          : id || "尚未开始";
-                      })()}
-                      。选择今天背到的最后一个词条。
-                    </p>
-                    <input
-                      aria-label="搜索打卡词条"
-                      placeholder="搜索完整搭配、释义、页码或 ID"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                    />
-                    <select
-                      aria-label="今天背到的最后词条"
-                      value={endId}
-                      onChange={(e) => setEndId(e.target.value)}
-                    >
-                      <option value="">请选择结束词条</option>
-                      {bank.entries
-                        .filter((e) =>
-                          [
-                            e.expression,
-                            e.gloss,
-                            e.entryId,
-                            String(e.sourceRef?.printedPage || ""),
-                          ]
-                            .join(" ")
-                            .toLocaleLowerCase()
-                            .includes(search.toLocaleLowerCase()),
-                        )
-                        .map((e) => (
-                          <option key={e.entryId} value={e.entryId}>
-                            {e.expression} · {e.gloss} · p.
-                            {String(e.sourceRef?.printedPage || "—")} ·{" "}
-                            {e.legacyEntryId || e.entryId}
-                          </option>
-                        ))}
-                    </select>
-                    {chosen && (
-                      <div className="range-preview">
-                        <p>
-                          确认范围：{preview[0]?.expression || "无新增"} →{" "}
-                          {preview.at(-1)?.expression || "无新增"} ·{" "}
-                          <b>
-                            {preview.length} 个词条 /{" "}
-                            {preview.reduce((n, e) => n + e.examples.length, 0)}{" "}
-                            个例句
-                          </b>
-                        </p>
-                        <p className="muted">
-                          范围包含终点之前所有尚未学习的词条，也包括题库更新后插入的早期漏项。
-                        </p>
-                        <button
-                          disabled={busy || !preview.length}
-                          onClick={() =>
-                            mutate(
-                              (n) => {
-                                checkIn(n, bookId, endId);
-                              },
-                              () => setEndId(""),
-                            )
-                          }
-                        >
-                          确认今日打卡
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </section>
-            )}
+            ) : null}
             <section className="card">
               <h2>选择今天的练习</h2>
               <div className="task-grid">
                 {Object.entries(modeNames)
-                  .filter(([k]) => k !== "free")
+                  .filter(([k]) => k !== "entry-group")
                   .map(([k, v]) => (
                     <button
                       className="task secondary"
                       key={k}
-                      onClick={() => launch(k)}
-                      disabled={busy}
+                      onClick={() =>
+                        k === "free" ? go("practice") : launch(k)
+                      }
+                      disabled={
+                        busy ||
+                        (k !== "free" &&
+                          !selectQuestions(s, k, scope, type).length)
+                      }
                     >
                       <b>{v}</b>
-                      <span>{selectQuestions(s, k, scope).length} 道题 →</span>
+                      <span>
+                        {k === "free"
+                          ? "选择练习范围 →"
+                          : `${selectQuestions(s, k, scope, type).length} 道题 →`}
+                      </span>
                     </button>
                   ))}
               </div>
@@ -554,6 +469,7 @@ export function App() {
               launch,
               busy,
               setError,
+              goHome: () => go("home"),
             }}
           />
         )}

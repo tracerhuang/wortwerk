@@ -8,6 +8,9 @@ import {
   recordFor,
   acceptAttempt,
   startSession,
+  continuePractice,
+  submitPractice,
+  PRACTICE_GROUP_SIZE,
   mergeBank,
   revokeBatch,
   pendingItems,
@@ -420,4 +423,35 @@ describe("content revision safety", () => {
     ]);
     expect(next.banks[0].entries[1].legacyOriginal).toEqual(extra);
   });
+});
+
+it("resumes successive practice groups without losing or repeating selected questions", () => {
+  const s = setup();
+  s.banks[0] = large();
+  const selection = questions(s.banks[0]);
+  startSession(s, selection, "全部", "free", false, PRACTICE_GROUP_SIZE);
+  expect(s.session!.ids).toEqual(
+    selection.slice(0, 10).map((q) => q.questionId),
+  );
+  s.session!.finished = true;
+  const restored = restoreBackup(JSON.parse(JSON.stringify(s)), "2026-11-26");
+  continuePractice(restored);
+  expect(restored.session!.ids).toEqual(
+    selection.slice(10).map((q) => q.questionId),
+  );
+  expect(restored.session!.remaining).toEqual([]);
+});
+
+it("records only the first actual submission for each new entry and starts its review", () => {
+  const s = setup();
+  const [q, other] = questions(s.banks[0]);
+  startSession(s, [q, other], "新词");
+  expect(() => submitPractice(s, q, " ", now)).toThrow();
+  expect(s.batches).toHaveLength(0);
+  submitPractice(s, q, "wrong", now);
+  submitPractice(s, q, q.answers[0], now);
+  expect(s.batches.flatMap((b) => b.entryIds)).toEqual([q.entryId]);
+  expect(s.nodes).toHaveLength(5);
+  expect(s.nodes[0].completions).toHaveLength(1);
+  expect(dayStats(s, "2026-11-26").review).toBe(1);
 });

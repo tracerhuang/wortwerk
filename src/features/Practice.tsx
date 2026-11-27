@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { Bank, State } from "../core/model";
 import {
   acceptAttempt,
   entriesOn,
   selectQuestions,
   startSession,
-  submit,
+  submitPractice,
+  continuePractice,
+  nextGroupQuestions,
 } from "../core/engine";
 import { grade, shuffle } from "../core/scoring";
 import type { Launch, Mutate } from "./types";
@@ -23,6 +25,7 @@ export function Practice({
   launch,
   busy,
   setError,
+  goHome,
 }: {
   s: State;
   bank?: Bank;
@@ -36,15 +39,19 @@ export function Practice({
   launch: Launch;
   busy: boolean;
   setError: (message: string) => void;
+  goHome: () => void;
 }) {
-  const [draft, setDraft] = useState(s.session?.draft || ""),
-    [chapter, setChapter] = useState(""),
+  const questionKey = `${s.session?.sessionId}:${s.session?.index}`;
+  const [previousQuestion, setPreviousQuestion] = useState(questionKey);
+  const [draft, setDraft] = useState(s.session?.draft || "");
+  const [chapter, setChapter] = useState(""),
     [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
     [dateFilter, setDateFilter] = useState("");
-  useEffect(() => {
+  if (previousQuestion !== questionKey) {
+    setPreviousQuestion(questionKey);
     setDraft(s.session?.draft || "");
-  }, [s.session?.sessionId, s.session?.index]);
+  }
   const rangeQuestions = () => {
     let result = selectQuestions(s, "free", scope, type);
     if (bank) {
@@ -212,16 +219,47 @@ export function Practice({
                     {Object.keys(a.results).length} 道已提交或查看 ·
                     跳题未计入复习量。
                   </p>
-                  <button
-                    onClick={() =>
-                      mutate((n) => {
-                        const a = n.session!;
-                        startSession(n, a.questions, a.name, a.mode, a.random);
-                      })
-                    }
-                  >
-                    重新练习
-                  </button>
+                  <div className="actions">
+                    {nextGroupQuestions(s).length > 0 && (
+                      <button
+                        disabled={busy}
+                        onClick={() => mutate(continuePractice)}
+                      >
+                        继续下一组
+                      </button>
+                    )}
+                    <button
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        mutate((n) => {
+                          n.session = null;
+                        }, goHome)
+                      }
+                    >
+                      结束今天的学习
+                    </button>
+                    <button
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        mutate((n) => {
+                          const session = n.session!;
+                          const remaining = session.remaining;
+                          startSession(
+                            n,
+                            session.questions,
+                            session.name,
+                            session.mode,
+                            session.random,
+                          );
+                          n.session!.remaining = remaining;
+                        })
+                      }
+                    >
+                      重练本组
+                    </button>
+                  </div>
                 </>
               ) : (
                 <>
@@ -265,7 +303,7 @@ export function Practice({
                           else move(1);
                         } else
                           mutate((n) => {
-                            submit(n, q, draft);
+                            submitPractice(n, q, draft);
                           });
                       }
                     }}
@@ -304,7 +342,7 @@ export function Practice({
                         disabled={busy}
                         onClick={() =>
                           mutate((n) => {
-                            submit(n, q, draft);
+                            submitPractice(n, q, draft);
                           })
                         }
                       >
@@ -327,6 +365,7 @@ export function Practice({
                       </button>
                       <button
                         className="ghost"
+                        disabled={busy}
                         onClick={() => {
                           if (a.index === a.ids.length - 1)
                             mutate((n) => {

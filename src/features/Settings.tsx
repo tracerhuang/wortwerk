@@ -155,7 +155,7 @@ export function Settings({
       <section className="card">
         <h2>修正打卡</h2>
         <p>
-          撤销将移除该批次的已背成员和待办任务，保留真实答题、人工认可及复习热图。之后可重新打卡。
+          撤销将移除该批次的已背成员和待办任务，保留真实答题、人工认可及复习热图。之后可重新提交该词条的练习。
         </p>
         {s.batches
           .filter((b) => !b.revoked && (!scope || b.bookId === scope))

@@ -4,14 +4,8 @@ test("local import, check-in, practice, correction, reload, backup and restore",
 }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "载入原创示例", exact: true }).click();
-  await page
-    .getByLabel("今天背到的最后词条")
-    .selectOption("demo-everyday:e003");
-  await expect(
-    page.getByText("3 个词条 / 3 个例句", { exact: false }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "确认今日打卡" }).click();
-  await page.getByRole("button", { name: "今日新增", exact: false }).click();
+  await expect(page.getByLabel("今天背到的最后词条")).toHaveCount(0);
+  await page.getByRole("button", { name: "学习新词", exact: false }).click();
   await expect(page.locator("textarea")).toBeVisible();
   await expect(
     page.getByText("Guten Morgen, Mia!", { exact: true }),
@@ -39,8 +33,8 @@ test("local import, check-in, practice, correction, reload, backup and restore",
   await page.getByRole("link", { name: "复习计划", exact: true }).click();
   await expect(page.locator("tbody tr")).toHaveCount(5);
   await expect(
-    page.getByRole("button", { name: "部分完成 · 待复习 →" }),
-  ).toBeVisible();
+    page.locator("tbody tr").getByText("已完成", { exact: true }),
+  ).toHaveCount(1);
   await page.getByRole("link", { name: "设置与数据", exact: true }).click();
   const saved = page.waitForEvent("download");
   await page.getByRole("button", { name: "导出完整备份" }).click();
@@ -119,8 +113,6 @@ test("imports a different-language book with no examples, and renders malicious 
   expect(await page.locator("main img, main script").count()).toBe(0);
   await page.getByLabel("选择书籍").selectOption("safe");
   await page.getByRole("link", { name: "今日学习", exact: true }).click();
-  await page.getByLabel("今天背到的最后词条").selectOption("safe:e001");
-  await page.getByRole("button", { name: "确认今日打卡" }).click();
   await page.getByRole("link", { name: "默写练习", exact: true }).click();
   await page.getByLabel("练习题型").selectOption("entry");
   await page.getByRole("button", { name: "开始自由练习", exact: true }).click();
@@ -137,11 +129,19 @@ test("corrects a historical mistake through the notebook while retaining its his
 }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "载入原创示例", exact: true }).click();
-  await page
-    .getByLabel("今天背到的最后词条")
-    .selectOption("demo-everyday:e001");
-  await page.getByRole("button", { name: "确认今日打卡" }).click();
-  await page.getByRole("button", { name: "今日新增", exact: false }).click();
+  await page.getByRole("link", { name: "学习资料", exact: true }).click();
+  const entry = page
+    .locator("details.entry")
+    .filter({ has: page.getByText("早上好", { exact: true }) });
+  await entry.locator("summary").click();
+  await entry.getByRole("button", { name: "练习词条和例句" }).click();
+  // The entry group also contains a word question. Select the sentence deterministically.
+  const quiz = page.locator(".quiz");
+  await expect(quiz.locator(".prompt")).toBeVisible();
+  if (!(await quiz.getByRole("heading", { name: "早上好，米娅！" }).count())) {
+    await quiz.getByRole("button", { name: "跳题", exact: true }).click();
+  }
+  await expect(quiz.locator(".prompt")).toHaveText("早上好，米娅！");
   await page.locator("textarea").fill("wrong");
   await expect(
     page.getByRole("button", { name: "提交答案", exact: true }),
@@ -166,4 +166,39 @@ test("corrects a historical mistake through the notebook while retaining its his
     path: `test-results/wortwerk-${test.info().project.name}.png`,
     fullPage: true,
   });
+});
+
+test("entry groups continue in book order and ending the day clears the session", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "载入原创示例", exact: true }).click();
+  await page.getByRole("link", { name: "学习资料", exact: true }).click();
+  const entry = page
+    .locator("details.entry")
+    .filter({ has: page.getByText("早上好", { exact: true }) });
+  await entry.locator("summary").click();
+  await entry.getByRole("button", { name: "练习词条和例句" }).click();
+  await expect(page.locator(".quiz .spread")).toContainText("1 / 2");
+  await page.getByRole("button", { name: "跳题", exact: true }).click();
+  await expect(page.locator(".quiz .spread")).toContainText("2 / 2");
+  await page.getByRole("button", { name: "跳题", exact: true }).click();
+  await expect(page.getByRole("button", { name: "继续下一组" })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "继续下一组" }).click();
+  await expect(page.locator(".prompt")).toHaveText(/^(茶|茶是温的。)$/);
+  const answer =
+    (await page.locator(".prompt").textContent()) === "茶"
+      ? "der Tee"
+      : "Der Tee ist warm.";
+  await page.getByLabel("你的答案").fill(answer);
+  await page.getByRole("button", { name: "提交答案", exact: true }).click();
+  await page.getByRole("button", { name: "下一题 →" }).click();
+  await page.getByRole("button", { name: "跳题", exact: true }).click();
+  await page.getByRole("button", { name: "结束今天的学习" }).click();
+  await expect(
+    page.locator(".stat").filter({ hasText: "今日新增" }).locator("strong"),
+  ).toHaveText("1");
+  await page.reload();
+  await expect(page.getByRole("button", { name: /^继续练习/ })).toHaveCount(0);
 });

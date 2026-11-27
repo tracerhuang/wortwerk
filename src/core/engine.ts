@@ -1,5 +1,6 @@
 import {
   allQuestions,
+  bankQuestions,
   questions,
   uid,
   type State,
@@ -265,7 +266,11 @@ export function submit(
   const result = grade(q, answer),
     date = todayFor(s, now),
     refs: string[] = [];
-  if (recordNewEntry && !learned(s, q.bookId).has(q.entryId)) {
+  if (
+    recordNewEntry &&
+    q.type !== "exercise" &&
+    !learned(s, q.bookId).has(q.entryId)
+  ) {
     const bank = s.banks.find((b) => b.book.bookId === q.bookId);
     if (bank?.entries.some((e) => e.entryId === q.entryId)) {
       recordStudyBatch(s, bank, [q.entryId], date, now);
@@ -349,6 +354,7 @@ export function dayStats(s: State, date: string, bookId?: string) {
     wordAttempts:
       list.filter((a) => a.type === "entry").length +
       legacy.reduce((n, d) => n + d.wordAttempts, 0),
+    exerciseAttempts: list.filter((a) => a.type === "exercise").length,
     passed: list.filter(
       (a) =>
         a.autoPassed || s.decisions.some((d) => d.attemptId === a.attemptId),
@@ -360,7 +366,7 @@ export function streak(s: State, bookId?: string, date = todayFor(s)) {
     n = 0;
   const active = (d: string) => {
     const x = dayStats(s, d, bookId);
-    return x.newEntries + x.review > 0;
+    return x.newEntries + x.review + x.exerciseAttempts > 0;
   };
   if (!active(d)) d = addDays(d, -1);
   while (active(d)) {
@@ -386,16 +392,16 @@ export function mergeBank(s: State, bank: Bank) {
   const otherIds = new Set(
     s.banks
       .filter((b) => b.book.bookId !== bank.book.bookId)
-      .flatMap((b) => questions(b, "mixed").map((q) => q.questionId)),
+      .flatMap((b) => bankQuestions(b).map((q) => q.questionId)),
   );
-  if (questions(bank, "mixed").some((q) => otherIds.has(q.questionId)))
+  if (bankQuestions(bank).some((q) => otherIds.has(q.questionId)))
     throw Error("题目 ID 与其他书籍冲突，请使用独立的 bookId 命名空间");
   const i = s.banks.findIndex((b) => b.book.bookId === bank.book.bookId);
   if (i < 0) s.banks.push(bank);
   else {
-    const nextIds = new Set(questions(bank, "mixed").map((q) => q.questionId));
+    const nextIds = new Set(bankQuestions(bank).map((q) => q.questionId));
     const archived = new Map(s.archivedQuestions.map((q) => [q.questionId, q]));
-    for (const q of questions(s.banks[i], "mixed"))
+    for (const q of bankQuestions(s.banks[i]))
       if (!nextIds.has(q.questionId))
         archived.set(q.questionId, structuredClone(q));
     for (const id of nextIds) archived.delete(id);

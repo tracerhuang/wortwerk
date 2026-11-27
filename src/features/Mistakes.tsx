@@ -1,3 +1,4 @@
+import { answerDisplay } from "../core/model";
 import { useState } from "react";
 import type { Question } from "../core/model";
 import { recordFor } from "../core/engine";
@@ -92,8 +93,14 @@ export function Mistakes({
                   {r.wrongKnownMin ? "+" : ""} 次
                 </span>
               </div>
-              <p className="reference">{q.answers[0]}</p>
-              <p>最近错误：{r.lastWrongAnswer || r.lastAnswer || "未记录"}</p>
+              <p className="reference">{answerDisplay(q, q.answers[0])}</p>
+              <p>
+                最近错误：
+                {answerDisplay(
+                  q,
+                  r.lastWrongAnswer || r.lastAnswer || "未记录",
+                )}
+              </p>
               <small>
                 {q.bookId} · {q.questionId} · 最新自动分数 {r.lastScore}
               </small>

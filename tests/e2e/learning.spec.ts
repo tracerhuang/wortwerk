@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { exerciseDemo } from "../../fixtures/exercises";
 test("local import, check-in, practice, correction, reload, backup and restore", async ({
   page,
 }) => {
@@ -201,4 +202,49 @@ test("entry groups continue in book order and ending the day clears the session"
   ).toHaveText("1");
   await page.reload();
   await expect(page.getByRole("button", { name: /^继续练习/ })).toHaveCount(0);
+});
+
+test("imports chapter exercises and grades choices and accepted fill-in variants locally", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByRole("link", { name: "章末练习", exact: true }).click();
+  await expect(
+    page.getByText("导入含章末练习的本地题库后，即可在这里答题。"),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "设置与数据" }).click();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "exercise-demo.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(exerciseDemo)),
+  });
+  await expect(page.getByRole("dialog")).toContainText("章末练习 2 题");
+  await page.getByRole("button", { name: "确认导入" }).click();
+  await page.getByRole("link", { name: "章末练习", exact: true }).click();
+  await page.getByRole("button", { name: /选择题 1 题/ }).click();
+  await expect(page.locator(".reference")).toHaveCount(0);
+  await expect(page.getByRole("radio")).toHaveCount(4);
+  await expect(
+    page.getByRole("button", { name: "提交答案", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("radio", { name: "A. warme", exact: true }).check();
+  await page.getByRole("button", { name: "提交答案", exact: true }).click();
+  await expect(page.locator(".score")).toHaveText("0 / 100");
+  await expect(page.locator(".reference")).toHaveText("B. warmen");
+  await expect(page.getByText("原书答案 · p.9")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".score")).toHaveText("0 / 100");
+  await page.getByRole("button", { name: "完成本轮" }).click();
+  await expect(page.getByText("已提交 1 / 1 题 · 答对 0 题")).toBeVisible();
+  await page.getByRole("link", { name: "章末练习", exact: true }).click();
+  await page.getByRole("button", { name: /填空题 1 题/ }).click();
+  await page.getByLabel("你的答案").fill(" ERSCHEINT ");
+  await page.getByRole("button", { name: "提交答案", exact: true }).click();
+  await expect(page.locator(".score")).toHaveText("100 / 100");
+  await page.getByRole("link", { name: "错题本" }).click();
+  await expect(page.getByText("B. warmen")).toBeVisible();
+  await page.getByRole("button", { name: "重练这题" }).click();
+  await page.getByRole("radio", { name: "B. warmen" }).check();
+  await page.getByRole("button", { name: "提交答案", exact: true }).click();
+  await expect(page.locator(".score")).toHaveText("100 / 100");
 });

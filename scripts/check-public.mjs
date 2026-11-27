@@ -5,7 +5,7 @@ const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
   .split("\0")
   .filter(Boolean);
 const forbidden =
-  /(?:^private-data\/|\.env(?:\.|$)|\.(?:pdf|xlsx)$|^Wortwerk_.*\.html$|^wortwerk-legacy-.*\.json$|backup.*\.json$|^Wortwerk_Project_Handover\.md$)/i;
+  /(?:^private-data\/|\.env(?:\.|$)|\.(?:pdf|xlsx)$|^Wortwerk_.*\.html$|^wortwerk-(?:legacy-|full-book-).*\.json$|backup.*\.json$|^Wortwerk_Project_Handover\.md$)/i;
 const invalid = tracked.filter(
   (p) => forbidden.test(p) && p !== ".env.example",
 );
@@ -32,7 +32,9 @@ for (const file of [
   if (
     file.startsWith("dist/") &&
     (/(?:\bid|legacyEntryId)["']?\s*:\s*["']e(?:001|205)["']/.test(content) ||
-      /wortwerk-legacy-bank-p01-p33/.test(content))
+      /wortwerk-legacy-bank-p01-p33|book-ocr-2-exercises|de-collocations-2017:exercise-/.test(
+        content,
+      ))
   )
     throw Error("Private legacy bank content found in build.");
 }

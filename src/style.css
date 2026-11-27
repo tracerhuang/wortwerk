@@ -687,3 +687,28 @@ footer {
       color 0.15s;
   }
 }
+
+.exercise-options {
+  border: 0;
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+  padding: 0;
+}
+.exercise-options label {
+  align-items: center;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.65rem 0.8rem;
+}
+.exercise-options input[type="radio"] {
+  width: auto;
+  flex: none;
+}
+.exercise-options label:has(input:checked) {
+  background: #e2efdf;
+  color: #245945;
+}

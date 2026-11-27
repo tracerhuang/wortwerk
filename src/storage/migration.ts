@@ -7,6 +7,7 @@ import {
   stateSchema,
   validateBank,
   allQuestions,
+  bankQuestions,
 } from "../core/model";
 import { legacyBank, LEGACY_BOOK, legacyEntrySchema } from "../ingestion";
 import { checkIn, mergeBank, recordFor } from "../core/engine";
@@ -236,9 +237,7 @@ export function validateState(input: unknown, today: string): State {
     if (new Set(ids).size !== ids.length) throw Error("备份包含重复 ID");
   };
   unique(s.banks.map((b) => b.book.bookId));
-  unique(
-    s.banks.flatMap((b) => questions(b, "mixed").map((q) => q.questionId)),
-  );
+  unique(s.banks.flatMap((b) => bankQuestions(b).map((q) => q.questionId)));
   unique(s.archivedQuestions.map((q) => q.questionId));
   unique(s.batches.map((b) => b.batchId));
   unique(s.nodes.map((n) => n.nodeId));

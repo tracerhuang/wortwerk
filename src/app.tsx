@@ -1,3 +1,4 @@
+import { Exercises } from "./features/Exercises";
 import { Library } from "./features/Library";
 import { Practice } from "./features/Practice";
 import { Review } from "./features/Review";
@@ -37,6 +38,7 @@ const pages = [
   ["home", "今日学习"],
   ["library", "学习资料"],
   ["practice", "默写练习"],
+  ["exercises", "章末练习"],
   ["review", "复习计划"],
   ["mistakes", "错题本"],
   ["settings", "设置与数据"],
@@ -131,15 +133,15 @@ export function App() {
       })
       .finally(() => setBusy(false));
   }
-  function launch(mode: string, qs?: Question[]) {
+  function launch(mode: string, qs?: Question[], name?: string) {
     mutate(
       (n) =>
         startSession(
           n,
           qs || selectQuestions(n, mode, scope, type),
-          modeNames[mode] || mode,
+          name ?? (modeNames[mode] || mode),
           mode,
-          random,
+          mode !== "chapter-exercise" && random,
           mode === "entry-group" ? Infinity : PRACTICE_GROUP_SIZE,
         ),
       () => go("practice"),
@@ -166,7 +168,7 @@ export function App() {
           old = next.banks.find((b) => b.book.bookId === incoming.book.bookId),
           diff = bankDiff(old, incoming);
         mergeBank(next, incoming);
-        message = `${incoming.book.title}：新增 ${diff.added}，修订 ${diff.changed}，移除 ${diff.removed} 个词条。历史批次、任务快照、答题事件保留；新词条首次提交后计入学习记录。版本 ${old?.book.contentVersion || "无"} → ${incoming.book.contentVersion}`;
+        message = `${incoming.book.title}：新增 ${diff.added}，修订 ${diff.changed}，移除 ${diff.removed} 个词条。${incoming.exerciseSets?.length ? `章末练习 ${incoming.exerciseSets.reduce((total, set) => total + set.items.length, 0)} 题。` : ""}历史批次、任务快照、答题事件保留；新词条首次提交后计入学习记录。版本 ${old?.book.contentVersion || "无"} → ${incoming.book.contentVersion}`;
       }
       setPending({ state: next, message, revision: previewRevision });
     } catch (e) {
@@ -325,7 +327,7 @@ export function App() {
                 [
                   "今日复习",
                   stats.review,
-                  `${stats.attempts} 次整句 · ${stats.wordAttempts} 次词条 · ${s.attempts.filter((a) => a.localDate === today && (!scope || a.bookId === scope)).length ? Math.round((100 * stats.passed) / s.attempts.filter((a) => a.localDate === today && (!scope || a.bookId === scope)).length) : 0}% 通过`,
+                  `${stats.attempts} 次整句 · ${stats.wordAttempts} 次词条 · ${stats.exerciseAttempts} 次章末题 · ${s.attempts.filter((a) => a.localDate === today && (!scope || a.bookId === scope)).length ? Math.round((100 * stats.passed) / s.attempts.filter((a) => a.localDate === today && (!scope || a.bookId === scope)).length) : 0}% 通过`,
                 ],
                 ["待订正", pendingMistakes.length, "保留历史错误统计"],
               ].map(([label, n, note]) => (
@@ -472,6 +474,9 @@ export function App() {
               goHome: () => go("home"),
             }}
           />
+        )}
+        {page === "exercises" && (
+          <Exercises banks={scoped} {...{ launch, busy }} />
         )}
         {page === "review" && <Review {...{ s, scope, today, launch }} />}
         {page === "mistakes" && (

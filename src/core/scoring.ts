@@ -93,6 +93,19 @@ function classify(diff: Diff[], a: string[], b: string[]) {
   return [...types];
 }
 export function grade(q: Question, answer: string) {
+  if (q.type === "exercise") {
+    const normalize = (value: string) =>
+      value.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+    const match = q.answers.find(
+      (reference) => normalize(reference) === normalize(answer),
+    );
+    return {
+      reference: match ?? q.answers[0],
+      score: match ? 100 : 0,
+      diff: [],
+      errorTypes: match ? [] : ["章末练习"],
+    };
+  }
   const a = tokens(answer, q.type === "entry");
   const best = q.answers
     .map((reference) => ({

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Bank, State } from "../core/model";
+import { answerDisplay, type Bank, type State } from "../core/model";
 import {
   acceptAttempt,
   entriesOn,
@@ -200,6 +200,26 @@ export function Practice({
               x.index = Math.max(0, Math.min(x.index + n, x.ids.length - 1));
               x.draft = "";
             });
+          const updateAnswer = (value: string) => {
+            setDraft(value);
+            mutate((n) => {
+              if (
+                n.session?.sessionId === a.sessionId &&
+                n.session.index === a.index
+              ) {
+                n.session.draft = value;
+              }
+            });
+          };
+          const choice = q.exercise?.kind === "choice";
+          const submitted = a.finished
+            ? Object.values(a.results).flatMap((result) => {
+                const savedAttempt = s.attempts.find(
+                  (item) => item.attemptId === result.attemptId,
+                );
+                return savedAttempt ? [savedAttempt] : [];
+              })
+            : [];
           return (
             <section className="card quiz">
               <div className="spread">
@@ -219,6 +239,12 @@ export function Practice({
                     {Object.keys(a.results).length} 道已提交或查看 ·
                     跳题未计入复习量。
                   </p>
+                  {q.type === "exercise" && (
+                    <p>
+                      已提交 {submitted.length} / {a.ids.length} 题 · 答对{" "}
+                      {submitted.filter((item) => item.autoPassed).length} 题
+                    </p>
+                  )}
                   <div className="actions">
                     {nextGroupQuestions(s).length > 0 && (
                       <button
@@ -266,80 +292,112 @@ export function Practice({
                   <p className="muted">
                     {s.banks.find((b) => b.book.bookId === q.bookId)?.book
                       .title || q.bookId}{" "}
-                    · {q.type === "sentence" ? "整句默写" : "词条默写"} · p.
+                    ·{" "}
+                    {q.type === "exercise"
+                      ? choice
+                        ? "选择题"
+                        : "填空题"
+                      : q.type === "sentence"
+                        ? "整句默写"
+                        : "词条默写"}{" "}
+                    · p.
                     {String(q.sourceRef?.printedPage || "—")} ·{" "}
-                    {q.questionId.split(":").at(-1)}
+                    {q.exercise
+                      ? `第 ${q.exercise.number} 题`
+                      : q.questionId.split(":").at(-1)}
                   </p>
                   <h2 className="prompt">{q.prompt}</h2>
-                  <label className="answer-label" htmlFor="answer">
-                    你的答案
-                  </label>
-                  <textarea
-                    id="answer"
-                    maxLength={20000}
-                    placeholder="先回忆，写下完整答案…"
-                    value={result ? result.answer : draft}
-                    readOnly={!!result}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setDraft(v);
-                      mutate((n) => {
-                        if (
-                          n.session?.sessionId === a.sessionId &&
-                          n.session.index === a.index
-                        )
-                          n.session.draft = v;
-                      });
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                        e.preventDefault();
-                        if (busy) return;
-                        if (result) {
-                          if (a.index === a.ids.length - 1)
-                            mutate((n) => {
-                              n.session!.finished = true;
-                            });
-                          else move(1);
-                        } else
-                          mutate((n) => {
-                            submitPractice(n, q, draft);
-                          });
-                      }
-                    }}
-                  />
-                  <div className="keys">
-                    {["ä", "ö", "ü", "ß", "Ä", "Ö", "Ü"].map((ch) => (
-                      <button
-                        className="secondary"
-                        disabled={!!result}
-                        key={ch}
-                        onClick={() => {
-                          const el = document.getElementById(
-                            "answer",
-                          ) as HTMLTextAreaElement;
-                          const start = el.selectionStart,
-                            end = el.selectionEnd,
-                            v = draft.slice(0, start) + ch + draft.slice(end);
-                          setDraft(v);
-                          mutate((n) => {
-                            n.session!.draft = v;
-                          });
-                          requestAnimationFrame(() => {
-                            el.focus();
-                            el.setSelectionRange(start + 1, start + 1);
-                          });
+                  {q.exercise?.scanned && (
+                    <small>扫描识别 · 遇到错字可按页码核对原书</small>
+                  )}
+                  {choice ? (
+                    <fieldset className="exercise-options" disabled={!!result}>
+                      <legend>选择一个答案</legend>
+                      {Object.entries(q.exercise?.options ?? {}).map(
+                        ([key, label]) => (
+                          <label key={key}>
+                            <input
+                              type="radio"
+                              name={q.questionId}
+                              value={key}
+                              checked={(result?.answer ?? draft) === key}
+                              onChange={() => updateAnswer(key)}
+                            />
+                            <span>
+                              {key}. {label}
+                            </span>
+                          </label>
+                        ),
+                      )}
+                    </fieldset>
+                  ) : (
+                    <>
+                      <label className="answer-label" htmlFor="answer">
+                        你的答案
+                      </label>
+                      <textarea
+                        id="answer"
+                        maxLength={20000}
+                        placeholder={
+                          q.type === "exercise"
+                            ? "输入空格处的答案…"
+                            : "先回忆，写下完整答案…"
+                        }
+                        value={result ? result.answer : draft}
+                        readOnly={!!result}
+                        onChange={(e) => updateAnswer(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                            e.preventDefault();
+                            if (busy) return;
+                            if (result) {
+                              if (a.index === a.ids.length - 1)
+                                mutate((n) => {
+                                  n.session!.finished = true;
+                                });
+                              else move(1);
+                            } else
+                              mutate((n) => {
+                                submitPractice(n, q, draft);
+                              });
+                          }
                         }}
-                      >
-                        {ch}
-                      </button>
-                    ))}
-                    <small>Ctrl / ⌘ + Enter 提交或下一题</small>
-                  </div>
+                      />
+                      <div className="keys">
+                        {["ä", "ö", "ü", "ß", "Ä", "Ö", "Ü"].map((ch) => (
+                          <button
+                            className="secondary"
+                            disabled={!!result}
+                            key={ch}
+                            onClick={() => {
+                              const el = document.getElementById(
+                                "answer",
+                              ) as HTMLTextAreaElement;
+                              const start = el.selectionStart,
+                                end = el.selectionEnd,
+                                v =
+                                  draft.slice(0, start) + ch + draft.slice(end);
+                              setDraft(v);
+                              mutate((n) => {
+                                n.session!.draft = v;
+                              });
+                              requestAnimationFrame(() => {
+                                el.focus();
+                                el.setSelectionRange(start + 1, start + 1);
+                              });
+                            }}
+                          >
+                            {ch}
+                          </button>
+                        ))}
+                        <small>Ctrl / ⌘ + Enter 提交或下一题</small>
+                      </div>
+                    </>
+                  )}
                   {!result ? (
                     <div className="actions">
                       <button
-                        disabled={busy}
+                        disabled={busy || (choice && !draft)}
                         onClick={() =>
                           mutate((n) => {
                             submitPractice(n, q, draft);
@@ -387,7 +445,9 @@ export function Practice({
                               ? "已自评通过"
                               : feedback?.autoPassed
                                 ? "完全正确！"
-                                : "再检查一下搭配与词形"}
+                                : q.type === "exercise"
+                                  ? "和参考答案不一致"
+                                  : "再检查一下搭配与词形"}
                         </h3>
                         {!result.revealed && (
                           <strong className="score">
@@ -396,34 +456,46 @@ export function Practice({
                         )}
                       </div>
                       <p className="reference">
-                        {feedback?.reference || q.answers[0]}
+                        {answerDisplay(q, feedback?.reference || q.answers[0])}
                       </p>
                       {q.answers.length > 1 && (
-                        <p>接受答案：{q.answers.join(" / ")}</p>
+                        <p>
+                          接受答案：
+                          {q.answers
+                            .map((answer) => answerDisplay(q, answer))
+                            .join(" / ")}
+                        </p>
                       )}
-                      {!result.revealed && feedback && (
-                        <>
-                          <div className="diff" aria-label="逐词差异">
-                            {feedback.diff.map((x: any, i: number) => (
-                              <span key={i}>
-                                {x.kind === "same" ? (
-                                  x.actual
-                                ) : (
-                                  <>
-                                    <del>{x.actual}</del>{" "}
-                                    <ins>{x.expected}</ins>
-                                  </>
-                                )}{" "}
-                              </span>
-                            ))}
-                          </div>
-                          <p>{feedback.errorTypes.join(" · ")}</p>
-                          <small>
-                            离线词级评分；错误分类为规则推测。其他合理表达可自行认可。
-                            {legacy && " 旧版结果；原始记录保留为聚合。"}
-                          </small>
-                        </>
+                      {q.exercise?.answerRef?.printedPage && (
+                        <small>
+                          原书答案 · p.{q.exercise.answerRef.printedPage}
+                        </small>
                       )}
+                      {!result.revealed &&
+                        feedback &&
+                        q.type !== "exercise" && (
+                          <>
+                            <div className="diff" aria-label="逐词差异">
+                              {feedback.diff.map((x: any, i: number) => (
+                                <span key={i}>
+                                  {x.kind === "same" ? (
+                                    x.actual
+                                  ) : (
+                                    <>
+                                      <del>{x.actual}</del>{" "}
+                                      <ins>{x.expected}</ins>
+                                    </>
+                                  )}{" "}
+                                </span>
+                              ))}
+                            </div>
+                            <p>{feedback.errorTypes.join(" · ")}</p>
+                            <small>
+                              离线词级评分；错误分类为规则推测。其他合理表达可自行认可。
+                              {legacy && " 旧版结果；原始记录保留为聚合。"}
+                            </small>
+                          </>
+                        )}
                       <div className="actions">
                         {attempt && !attempt.autoPassed && !accepted && (
                           <button

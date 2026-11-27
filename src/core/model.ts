@@ -36,6 +36,51 @@ export const entrySchema = z
     examples: z.array(exampleSchema).default([]),
   })
   .passthrough();
+const optionKeys = ["A", "B", "C", "D"] as const;
+const exerciseDetailsSchema = z.object({
+  number: z.number().int().positive(),
+  kind: z.enum(["choice", "blank"]),
+  options: z.record(z.enum(optionKeys), text).optional(),
+  answerRef: sourceSchema.optional(),
+  scanned: z.boolean().optional(),
+});
+const exerciseItemSchema = exerciseDetailsSchema
+  .extend({
+    exerciseId: identifier,
+    prompt: text,
+    answers: z.array(text).min(1),
+    sourceRef: sourceSchema.optional(),
+  })
+  .superRefine((item, ctx) => {
+    if (
+      item.kind === "choice" &&
+      (!item.options ||
+        item.answers.some(
+          (answer) =>
+            !optionKeys.some((key) => key === answer && item.options?.[key]),
+        ))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["answers"],
+        message: "选择题答案必须对应题目选项",
+      });
+    }
+    if (item.kind === "blank" && item.options) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        message: "填空题没有选项",
+      });
+    }
+  });
+const exerciseSetSchema = z.object({
+  setId: identifier,
+  chapterId: identifier,
+  title: text,
+  items: z.array(exerciseItemSchema).min(1),
+});
+
 export const bankSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -57,6 +102,7 @@ export const bankSchema = z
       .array(z.object({ chapterId: identifier, title: text, orderKey: text }))
       .default([]),
     entries: z.array(entrySchema).min(1),
+    exerciseSets: z.array(exerciseSetSchema).optional(),
   })
   .passthrough();
 export type Bank = z.infer<typeof bankSchema>;
@@ -66,7 +112,8 @@ export type Question = {
   bookId: string;
   entryId: string;
   exampleId?: string;
-  type: "sentence" | "entry";
+  type: "sentence" | "entry" | "exercise";
+  exercise?: z.infer<typeof exerciseDetailsSchema>;
   prompt: string;
   answers: string[];
   sourceRef?: z.infer<typeof sourceSchema>;
@@ -77,7 +124,8 @@ export const questionSchema = z.object({
   bookId: identifier,
   entryId: identifier,
   exampleId: identifier.optional(),
-  type: z.enum(["sentence", "entry"]),
+  type: z.enum(["sentence", "entry", "exercise"]),
+  exercise: exerciseDetailsSchema.optional(),
   prompt: text,
   answers: z.array(text).min(1),
   sourceRef: sourceSchema.optional(),
@@ -117,7 +165,7 @@ const attemptSchema = z.object({
   questionId: identifier,
   bookId: identifier,
   entryId: identifier,
-  type: z.enum(["sentence", "entry"]),
+  type: z.enum(["sentence", "entry", "exercise"]),
   submittedAt: z.string(),
   localDate: z.iso.date(),
   answer: text,
@@ -241,7 +289,16 @@ export function validateBank(raw: unknown): Bank {
   for (const e of bank.entries)
     if (e.chapterId && !chapters.has(e.chapterId))
       throw Error("词条引用了不存在的章节");
-  const qids = questions(bank, "mixed").map((q) => q.questionId);
+  const setIds = new Set<string>();
+  for (const set of bank.exerciseSets ?? []) {
+    if (setIds.has(set.setId) || !chapters.has(set.chapterId))
+      throw Error("章末练习组 ID 重复或章节不存在");
+    setIds.add(set.setId);
+    if (new Set(set.items.map((item) => item.number)).size !== set.items.length)
+      throw Error("同一组章末练习包含重复题号");
+    for (const item of set.items) add(item.exerciseId);
+  }
+  const qids = bankQuestions(bank).map((q) => q.questionId);
   if (new Set(qids).size !== qids.length)
     throw Error("题目 ID 与词条例句 ID 冲突");
   bank.entries.sort(
@@ -285,9 +342,39 @@ export function questions(
       : []),
   ]);
 }
+export function exerciseQuestions(
+  bank: Bank,
+  set: NonNullable<Bank["exerciseSets"]>[number],
+): Question[] {
+  return set.items.map(
+    ({ exerciseId, prompt, answers, sourceRef, ...exercise }) => ({
+      questionId: exerciseId,
+      entryId: exerciseId,
+      bookId: bank.book.bookId,
+      version: bank.book.contentVersion,
+      type: "exercise",
+      prompt,
+      answers,
+      sourceRef,
+      exercise,
+    }),
+  );
+}
+export function bankQuestions(bank: Bank): Question[] {
+  return [
+    ...questions(bank, "mixed"),
+    ...(bank.exerciseSets ?? []).flatMap((set) => exerciseQuestions(bank, set)),
+  ];
+}
+export function answerDisplay(q: Question, answer: string) {
+  if (q.exercise?.kind !== "choice") return answer;
+  const labels = q.exercise.options ?? {};
+  const key = answer as keyof typeof labels;
+  return labels[key] ? `${key}. ${labels[key]}` : answer;
+}
 export function allQuestions(s: State): Question[] {
   const qs = [
-    ...s.banks.flatMap((b) => questions(b, "mixed")),
+    ...s.banks.flatMap(bankQuestions),
     ...s.archivedQuestions,
     ...s.nodes.flatMap((n) => n.items),
   ];

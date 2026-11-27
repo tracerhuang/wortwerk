@@ -39,6 +39,8 @@ Standard JSON uses schema version 1. Download the original demo template in Sett
 
 All banks are private browser data. Any coverage flag describes the imported file, not independent verification of a whole book. An imported legacy bank is explicitly marked partial and in need of source checking.
 
+Chapter exercises are available under 章末练习 for a book with optional `exerciseSets`. Each set references a chapter and contains numbered questions and answers, with optional source and answer pages. Choice answers use option keys A–D. Fill-ins accept any listed variant with case and spacing normalized. Each submission is graded in the browser, records an attempt, and can be retried from the mistakes page. Chapter exercise attempts are separate from vocabulary and sentence review counts. Store book-specific exercises and answer keys in your private JSON, never in the application source or public fixtures.
+
 ## Migrate the prototype
 
 Keep the original HTML and JSON unchanged as read-only reference inputs. Their root filenames are ignored by Git; `private-data/` is also ignored. Do not force-add these files.

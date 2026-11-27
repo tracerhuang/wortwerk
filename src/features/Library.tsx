@@ -41,8 +41,7 @@ export function Library({
 }) {
   const [search, setSearch] = useState(""),
     [printedPage, setPrintedPage] = useState(""),
-    [limit, setLimit] = useState(30),
-    [hide, setHide] = useState(true);
+    [limit, setLimit] = useState(30);
   const page = normalizePage(printedPage);
   const keyword = search.trim().toLowerCase();
   const matches = scoped
@@ -110,12 +109,7 @@ export function Library({
         ))}
       </div>
       <section className="card">
-        <div className="spread">
-          <h2>{bank?.book.title || "全部词条"}</h2>
-          <button className="secondary" onClick={() => setHide(!hide)}>
-            {hide ? "显示答案" : "隐藏答案"}
-          </button>
-        </div>
+        <h2>{bank?.book.title || "全部词条"}</h2>
         <div className="filters">
           <label>
             关键词
@@ -154,16 +148,18 @@ export function Library({
                   ? `p.${e.sourceRef.printedPage} · `
                   : ""}
               </span>
-              <b>{hide ? e.gloss : e.expression}</b> {!hide && e.gloss}{" "}
+              <b>{e.expression}</b>{" "}
               {known.has(e.entryId) && <span className="pill">已背</span>}
             </summary>
-            <p className="muted">{e.entryId}</p>
+            <p>{e.gloss}</p>
             {e.examples.map((x) => (
               <div className="example" key={x.exampleId}>
+                {x.referenceAnswers.map((answer, index) => (
+                  <p className="reference" key={index}>
+                    {answer}
+                  </p>
+                ))}
                 <p>{x.prompt}</p>
-                {!hide && (
-                  <p className="reference">{x.referenceAnswers.join(" / ")}</p>
-                )}
                 <small>
                   {x.sourceRef?.printedPage != null &&
                     `p.${x.sourceRef.printedPage} · `}

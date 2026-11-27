@@ -133,7 +133,7 @@ test("corrects a historical mistake through the notebook while retaining its his
   await page.getByRole("link", { name: "学习资料", exact: true }).click();
   const entry = page
     .locator("details.entry")
-    .filter({ has: page.getByText("早上好", { exact: true }) });
+    .filter({ has: page.getByText("Guten Morgen", { exact: true }) });
   await entry.locator("summary").click();
   await entry.getByRole("button", { name: "练习词条和例句" }).click();
   // The entry group also contains a word question. Select the sentence deterministically.
@@ -177,7 +177,7 @@ test("entry groups continue in book order and ending the day clears the session"
   await page.getByRole("link", { name: "学习资料", exact: true }).click();
   const entry = page
     .locator("details.entry")
-    .filter({ has: page.getByText("早上好", { exact: true }) });
+    .filter({ has: page.getByText("Guten Morgen", { exact: true }) });
   await entry.locator("summary").click();
   await entry.getByRole("button", { name: "练习词条和例句" }).click();
   await expect(page.locator(".quiz .spread")).toContainText("1 / 2");
@@ -276,8 +276,10 @@ test("filters library by exact printed page, including examples on another page"
       },
     ],
   };
-  await page.goto("./");
-  await page.getByRole("link", { name: "学习资料" }).click();
+  await page.goto("./#library");
+  await expect(
+    page.getByRole("heading", { name: "学习资料", exact: true }),
+  ).toBeVisible();
   await page.locator("input[type=file]").setInputFiles({
     name: "page-demo.json",
     mimeType: "application/json",
@@ -287,11 +289,26 @@ test("filters library by exact printed page, including examples on another page"
   const printedPage = page.getByLabel("原书印刷页码");
   await printedPage.fill("３４");
   await expect(page.locator("details.entry")).toHaveCount(1);
-  await expect(page.locator("details.entry summary")).toContainText("水");
+  await expect(page.locator("details.entry summary")).toContainText(
+    "das Wasser",
+  );
+  const entry = page.locator("details.entry");
+  await expect(entry.getByText("水", { exact: true })).toBeHidden();
+  await expect(entry.getByText("Das Wasser ist kühl.")).toBeHidden();
+  await entry.locator("summary").click();
+  await expect(entry.getByText("水", { exact: true })).toBeVisible();
+  await expect(entry.getByText("Das Wasser ist kühl.")).toBeVisible();
+  await expect(entry.getByText("水很凉。")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "显示答案", exact: true }),
+  ).toHaveCount(0);
+
   await page.getByRole("searchbox", { name: "搜索资料" }).fill("云");
   await expect(page.getByText("未找到匹配的词条。")).toBeVisible();
   await printedPage.fill("134");
-  await expect(page.locator("details.entry summary")).toContainText("云");
+  await expect(page.locator("details.entry summary")).toContainText(
+    "die Wolke",
+  );
   await page.getByRole("searchbox", { name: "搜索资料" }).clear();
   await printedPage.fill("39");
   await expect(page.getByText("未找到匹配的词条。")).toBeVisible();
